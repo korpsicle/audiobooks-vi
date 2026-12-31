@@ -1,0 +1,26 @@
+# Build output
+build/
+dist/
+*.asi
+*.dll
+*.exe
+*.pdb
+*.lib
+*.exp
+*.obj
+.vs/
+
+# Never commit game files, saves or anyone's audiobooks
+*.rpf
+*.sav
+books/
+/files/
+*.m4b
+*.m4a
+*.mp3
+*.aax
+
+# Local scratch
+local/
+*.log
+.claude/settings.local.json

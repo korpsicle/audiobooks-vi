@@ -1,0 +1,7 @@
+# Changelog
+
+**0.1.0:** the first version to play. A station of its own on the radio wheel, beside the stock ones, that plays your audiobooks through the game's
+radio: out of the car's speakers or your headphones. Your place in every book is kept, the speed goes from 0 to 3.0x, the wheel shows the chapter,
+the book and its cover, and a book list opens from the wheel.
+
+**0.0.1:** the project's layout: a plugin and a script that load and find each other. Nothing plays yet.

@@ -1,0 +1,2 @@
+# What the plugin is built with. tools/check.ps1 says when the VISE checkout beside this repo is another one.
+vise 0674cd579013902af0fc9668b1a75a1f4f7d2f48
