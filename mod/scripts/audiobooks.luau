@@ -2,7 +2,7 @@
 -- Audiobooks VI, the script half: the station, the buttons and what's shown.
 -- It finds its plugin, has our station put on the wheel, and says when a book should be heard: tuned in, in a car, not paused. The book list is its own too. The events are listed at the top of plugin/src/game/plugin.cpp.
 
-local VERSION = "0.1.0"
+local VERSION = "0.2.0"
 local PLUGIN_WAIT = 10 -- seconds before saying the plugin isn't there
 local STATION_NAME = "Audiobooks VI"
 local LOOK_EVERY_S = 0.25

@@ -1,0 +1,93 @@
+# Builds the plugin and the release zip from this repo's source, and runs the C++ tests.
+# A version tag: the zip gets GitHub's attestation (proof of which commit and run made it) and goes in a draft release for the maintainer to
+# check and publish. A push to main or a pull request that touches the source: the same build, as a test. Nothing is attested or released.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+    branches: [main]
+    paths: ['plugin/**', 'mod/**', 'tests/**', 'tools/package.ps1', 'VERSION', '.github/workflows/release.yml']
+  pull_request:
+    paths: ['plugin/**', 'mod/**', 'tests/**', 'tools/package.ps1', 'VERSION', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: audiobooks-vi
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: audiobooks-vi
+          persist-credentials: false
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          if ($env:GITHUB_REF_NAME -ne "v$v") { throw "The tag is $env:GITHUB_REF_NAME, VERSION says $v" }
+      - name: The pinned VISE
+        id: tools
+        run: |
+          $vise = [regex]::Match((Get-Content plugin/toolchain.txt -Raw), '(?m)^vise ([0-9a-f]{40})').Groups[1].Value
+          if (-not $vise) { throw 'no VISE commit in plugin/toolchain.txt' }
+          "vise=$vise" >> $env:GITHUB_OUTPUT
+      - name: The VISE SDK, beside this repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: letilav0/VISE
+          ref: ${{ steps.tools.outputs.vise }}
+          path: VISE
+          persist-credentials: false
+      - name: Build
+        shell: cmd
+        run: call plugin\build.cmd
+      - name: Test
+        run: |
+          foreach ($t in 'core_test', 'player_test') {
+            & "plugin/build/$t.exe"
+            if ($LASTEXITCODE) { throw "$t failed" }
+          }
+      - name: Make the zip
+        run: ./tools/package.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: audiobooks-vi/dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  # Apart from the build, so nothing that runs while building can write to the repo or sign anything
+  draft:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: files
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: files/*
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          pre=(); case "$TAG" in *-*) pre=(--prerelease);; esac
+          gh release create "$TAG" files/*.zip --draft --verify-tag --title "Audiobooks VI ${TAG#v}" --notes "Not published yet." "${pre[@]}"
