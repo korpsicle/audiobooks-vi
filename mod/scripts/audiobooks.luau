@@ -18,6 +18,7 @@ local listening = false
 local new_lines: any = nil
 local told_lines = false
 local browsing, has_chapters = false, false -- what the buttons do now, for the hints
+local buttons = "auto" -- whose buttons the hints show, from the plugin's settings: auto, xbox or playstation
 local gone = 0 -- looks in a row without our station in a car
 
 local function log(text: string)
@@ -28,6 +29,9 @@ vise.events.on("abvi.ready", function(p: any)
 	local v = if type(p) == "table" then tostring(p.version) else "?"
 	if type(p) == "table" and type(p.station) == "number" then
 		station, named = p.station, false
+	end
+	if type(p) == "table" and type(p.buttons) == "string" then
+		buttons = p.buttons
 	end
 	if v == plugin_version then
 		return
@@ -176,11 +180,98 @@ local function hints_width(list: { { string } }): number
 	return w
 end
 
+-- A PlayStation controller's buttons. The kit's pictures are the game's own, and this build only has an Xbox's. For a name it doesn't know the kit keeps a
+-- round button's room and draws nothing there: ours go in that room, in the kit's white and ink.
+local PLAYSTATION: { [string]: string } = { btn_x = "ps_square", btn_b = "ps_circle", btn_y = "ps_triangle", accept = "ps_cross", back = "ps_circle", tab_left = "ps_l1", tab_right = "ps_r1" }
+local WHITE, INK = { 249, 249, 249, 1 }, { 28, 28, 33, 1 }
+
+local function is_playstation(): boolean
+	if buttons ~= "auto" then
+		return buttons == "playstation"
+	end
+	local ok, kind = pcall((vise.input :: any).pad_type)
+	return ok and (kind == "dualsense" or kind == "dualshock")
+end
+
+-- s: how high and wide the button is
+local function draw_playstation(name: string, x: number, y: number, s: number)
+	local draw, cx, cy, line = kit.draw, x + s / 2, y + s / 2, s * 0.08
+	local function disc(size: number, color: { number })
+		draw.shape("circle", cx - size / 2, cy - size / 2, size, size, color)
+	end
+	local ring = s / 15 -- the kit's dark edge
+	if name == "ps_l1" or name == "ps_r1" then -- as wide as the others and 0.6 as high, like the kit's LB. A bar with round ends, as in Real Garages VI: half the kit's pieces
+		local h = s * 0.6
+		local top = cy - h / 2
+		local function bar(bx: number, by: number, bw: number, bh: number, color: { number })
+			draw.shape("circle", bx, by, bh, bh, color)
+			draw.shape("circle", bx + bw - bh, by, bh, bh, color)
+			draw.rect(bx + bh / 2, by, bw - bh, bh, color)
+		end
+		bar(x, top, s, h, INK)
+		bar(x + ring, top + ring, s - ring * 2, h - ring * 2, WHITE)
+		draw.text(if name == "ps_l1" then "L1" else "R1", cx, top + h * 0.16, { size = h * 0.72, face = "heavy", color = INK, align = "center" })
+		return
+	end
+	disc(s, INK)
+	disc(s - ring * 2, WHITE)
+	if name == "ps_circle" then
+		disc(s * 0.52, INK)
+		disc(s * 0.52 - line * 2, WHITE)
+	elseif name == "ps_square" then
+		local side = s * 0.43
+		draw.frame(cx - side / 2, cy - side / 2, side, side, line, INK)
+	elseif name == "ps_cross" then
+		-- Not two lines: the game squashes what's turned, except by 180. The kit's > and < with their tips on each other: 20 of their picture's 32 rows high,
+		-- tips at 20.1 and 11.9 of 32, and a bit wider here, so it's as wide as high. Each twice, slightly apart, to be as thick as the others.
+		local high = s * 0.42 * 32 / 20
+		local wide = high * 1.1
+		for _, apart in { -s * 0.014, s * 0.014 } do
+			draw.shape("chevron_right", cx - wide * 20.1 / 32 + apart, cy - high / 2, wide, high, INK)
+			draw.shape("chevron_left", cx - wide * 11.9 / 32 + apart, cy - high / 2, wide, high, INK)
+		end
+	else
+		-- The kit's triangle points down and fills 20 of its picture's 32 rows.
+		local function triangle(side: number, color: { number })
+			local high = side * math.sqrt(3) / 2
+			local middle = cy + s * 0.03 - high / 6 -- of its height. Both are around one point, a third up from the base
+			draw.shape("tri_down", cx - side / 2, middle - high * 0.8, side, high * 1.6, color, 180)
+		end
+		triangle(s * 0.58, INK)
+		triangle(s * 0.58 - line * 2 * math.sqrt(3), WHITE) -- leaves an outline, `line` thick all round
+	end
+end
+
+-- The kit's hints, with the buttons of the controller that's used. right_x gives the last button's right edge for the list as it's drawn; without it, the
+-- kit's own place.
+local function draw_hints(list: { { string } }, right_x: ((list: { { string } }) -> number)?)
+	local draw, look = kit.draw, kit.look.hints
+	if not is_playstation() or draw.backend() == "overlay" then -- the overlay has no shapes: ours would all be squares there
+		kit.hints(list, if right_x then right_x(list) else nil)
+		return
+	end
+	for _, h in list do
+		h[1] = PLAYSTATION[h[1]] or h[1]
+	end
+	local right = if right_x then right_x(list) else nil
+	local size, x = draw.cap_size(look.cap, "heavy"), right or draw.width() - look.right
+	for i = #list, 1, -1 do -- from the right, as Parts.hints does
+		local name, word = list[i][1], list[i][2]
+		local w = draw.button_size(name, look.button)
+		if string.sub(name, 1, 3) == "ps_" then
+			draw_playstation(name, x - w, look.button_top, look.button)
+		end
+		x -= w + look.word_gap + draw.measure(string.upper(word), size, "heavy", look.tracking) + look.pair_gap
+	end
+	kit.hints(list, right) -- the words last: the kit stops at 360 pieces a frame, a letter is one or more, and a long list of books gets there
+end
+
 if kit ~= nil then
 	kit.hud(function()
 		if wheel_open and not list_open then
-			local list = hints()
-			kit.hints(list, (kit.draw.width() + hints_width(list)) / 2)
+			draw_hints(hints(), function(list)
+				return (kit.draw.width() + hints_width(list)) / 2
+			end)
 		end
 	end)
 end
@@ -306,7 +397,7 @@ function screen:draw(on_top: boolean?)
 			table.insert(list, 1, { "tab_right", "" })
 			table.insert(list, 1, { "tab_left", "Page" })
 		end
-		parts.hints(list)
+		draw_hints(list)
 	end
 end
 

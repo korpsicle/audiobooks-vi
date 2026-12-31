@@ -31,6 +31,9 @@ local asked_for: any = nil
 local held, pressed, blocked = {} :: any, {} :: any, 0
 answers["PAD::DISABLE_CONTROL_ACTION"] = function() blocked += 1 end
 local shown, hud, hints_right = nil :: any, nil :: any, 0 -- the hints of the last tick
+local shapes, pad_type = {} :: any, "none" -- what was drawn round them then, and the controller VISE sees
+local backend = "game"
+local function shape(what: string) return function(...) table.insert(shapes, { what, ... }) end end
 local keys, focused, drawn, scale = {} :: any, nil :: any, {} :: any, 1 -- the list: the kit's buttons, what has them, the rows of the last tick, the game's time
 answers["MISC::SET_TIME_SCALE"] = function(s) scale = s end
 local kit_text: any = nil
@@ -39,10 +42,11 @@ local require: any = function() return { focus = function(f) focused = f; f:_ope
 	parts = { pause_row = function(r, _, chosen) table.insert(drawn, (if chosen then ">" else "") .. r.label .. "|" .. (r.badge or "")) end, highlight = function() end, scrollbar = function() end, hints = function(l) shown = l end },
 	hud = function(f) hud = f end, hints = function(l, right) shown, hints_right = l, right end,
 	look = { u = function(n) return n end, colors = {}, pause = { panel_w = 600, title_x = 40, title_cap = 20, bar_w = 500, bar_h = 40, bar_x = 30, max_rows = function() return 10 end, row_mid = function(n) return n * 50 end, bar_y = function(n) return n * 50 - 20 end },
-		hints = { cap = 17, button = 30, word_gap = 10, pair_gap = 20, tracking = 1 } },
-	draw = { height = function() return 1080 end, rect = function() end, text = function(t) kit_text = t end, width = function() return 1920 end, cap_size = function() return 24 end, button_size = function() return 30, 30 end, measure = function(s) return 10 * #s end },
+		hints = { cap = 17, button = 30, button_top = 985, right = 39, word_gap = 10, pair_gap = 20, tracking = 1 } },
+	draw = { backend = function() return backend end, height = function() return 1080 end, rect = function() end, text = function(t, ...) kit_text = t; table.insert(shapes, { "text", t, ... }) end, shape = shape("shape"), frame = shape("frame"), width = function() return 1920 end, cap_size = function() return 24 end, button_size = function() return 30, 30 end, measure = function(s) return 10 * #s end },
 	 tick = function()
 		shown = nil
+		table.clear(shapes)
 		hud()
 		if focused then
 			if not focused:update(0.05) then local f = focused; focused = nil; f:_closed(); return end
@@ -52,7 +56,7 @@ local require: any = function() return { focus = function(f) focused = f; f:_ope
 	end } end
 local vise: any = {
 	joaat = function(s) return #s end,
-	input = { pad_is_down = function(b) return held[b] == true end, is_key_down = function(k) return held[k] == true end },
+	input = { pad_type = function() return pad_type end, pad_is_down = function(b) return held[b] == true end, is_key_down = function(k) return held[k] == true end },
 	log = function(s) table.insert(lines, s) end,
 	on_tick = function(f) tick = f end,
 	on_unload = function(f) unload = f end,
@@ -168,6 +172,42 @@ check("in the middle", hints_right == 960 + (5 * 40 + 4 * 20 + 10 * #"BOOKAUTHOR
 check("others in browsing", hinted("Author") and hinted("Play") and not hinted("Speed"))
 on["abvi.lines"]({ song = "A", artist = "B", song_key = 79, artist_key = 80, browsing = false, chapters = true })
 check("a book with chapters", hinted("chapter") and not hinted("5 min"))
+local function names_shown(): string -- the buttons in the hints
+	run(0.1)
+	local t = {}
+	for _, h in shown or {} do table.insert(t, h[1]) end
+	return table.concat(t, " ")
+end
+local function drawn_as(what: string): any -- the first of that kind
+	for _, s in shapes do if s[1] == what then return s end end
+	return nil
+end
+local function marks(): string -- everything drawn, in turn
+	local t = {}
+	for _, s in shapes do table.insert(t, if s[1] == "shape" or s[1] == "text" then s[2] else s[1]) end
+	return table.concat(t, " ")
+end
+local XBOX, PLAYSTATION = "btn_dpad_up btn_dpad_down btn_x btn_b btn_y", "btn_dpad_up btn_dpad_down ps_square ps_circle ps_triangle"
+check("an Xbox's buttons, and nothing of ours", names_shown() == XBOX and #shapes == 0)
+for _, case in { { "dualsense", PLAYSTATION }, { "dualshock", PLAYSTATION }, { "xbox", XBOX }, { "nintendo", XBOX }, { "generic", XBOX }, { "none", XBOX } } do
+	pad_type = case[1]
+	check("by itself: " .. case[1], names_shown() == case[2])
+end
+on["abvi.ready"]({ version = "0.1.0", station = OURS, buttons = "playstation" })
+check("PlayStation as set, whatever VISE sees", names_shown() == PLAYSTATION and hints_right == 960 + (5 * 40 + 4 * 20 + 10 * #"SPEED30 SEC / HOLD: CHAPTERBOOKS") / 2)
+check("a triangle, a circle and a square", marks() == "circle circle tri_down tri_down circle circle circle circle circle circle frame")
+do -- each in the room the kit kept for it: the last one ends at the right edge, the one before is a word and the gaps further left
+	local first, square = shapes[1], drawn_as("frame")
+	check("the triangle points up", drawn_as("shape") ~= nil and shapes[3][2] == "tri_down" and shapes[3][8] == 180 and shapes[4][8] == 180)
+	check("the triangle at the right end", first[2] == "circle" and first[3] == hints_right - 30 and first[4] == 985 and first[5] == 30)
+	check("the square in its place", math.abs(square[2] + square[4] / 2 - (hints_right - 15 - (30 + 10 + 10 * #"BOOKS" + 20) - (30 + 10 + 20))) < 0.01 and math.abs(square[3] + square[5] / 2 - 1000) < 0.01)
+end
+backend = "overlay"
+check("not on the overlay, which has no shapes", names_shown() == XBOX and #shapes == 0)
+backend = "game"
+pad_type = "dualsense"
+on["abvi.ready"]({ version = "0.1.0", station = OURS, buttons = "xbox" })
+check("Xbox as set, too", names_shown() == XBOX and #shapes == 0)
 check("up repeats", #string.split(hold("DPAD_UP", 1), " ") >= 5)
 do -- the list
 	local function key(name: string) keys[name] = true; run(0.05); keys[name] = nil; run(0.05) end
@@ -194,6 +234,10 @@ do -- the list
 	on["abvi.page"]({ asked = asked_for.asked, author = 1, at = 2, title = "Boris", part = 2, of = 2, rows = rows(26, 40) })
 	run(0.1)
 	check("the books, only those in view", #drawn == 10 and drawn[3] == ">Book 3|Current" and kit_text == "BORIS")
+	on["abvi.ready"]({ version = "0.1.0", station = OURS, buttons = "playstation" })
+	check("its hints: PlayStation's too, at the kit's own place", names_shown() == "ps_l1 ps_r1 ps_cross ps_circle" and hints_right == nil and drawn_as("shape")[3] == 1920 - 39 - 30)
+	check("a circle, a cross, R1 and L1", marks() == "BORIS circle circle circle circle circle circle chevron_right chevron_left chevron_right chevron_left circle circle circle circle R1 circle circle circle circle L1")
+	on["abvi.ready"]({ version = "0.1.0", station = OURS, buttons = "xbox" })
 	key("tab_right"); key("down")
 	check("a page and one down", drawn[10] == ">Book 14|")
 	key("tab_right"); key("tab_right"); key("tab_right")
@@ -248,9 +292,10 @@ check("tuned away", logged("tuned away"))
 check("says why it waits", logged("waits: paused") and logged("waits: not in a car") and logged("waits: the radio is off"))
 
 world.loading = true
+local stations = sent["abvi.station"]
 table.insert(world.wheel, OURS) -- a swapped plugin finds it there: no waiting
 on["abvi.ready"]({ version = "0.1.0", station = OURS })
 run(1)
-check("picked up again after a hotload", sent["abvi.station"] == 2)
+check("picked up again after a hotload", sent["abvi.station"] == stations + 1)
 
 print(string.format("%d passed, %d failed", passed, failed))

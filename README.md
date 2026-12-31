@@ -40,6 +40,8 @@ Hold the radio wheel open on Audiobooks VI:
 In the list: D-pad to move, LB and RB for a page, A to open or play, B to go back. On a keyboard: the arrows, Q and E, Enter and Backspace.
 The keyboard hasn't been tested in game yet.
 
+On a PlayStation controller X, B, Y and A are Square, Circle, Triangle and Cross, and LB and RB are L1 and R1.
+
 A car left running plays on, and stops when you're about 30 m away.
 
 ## Settings
@@ -48,6 +50,7 @@ In `plugins\audiobooks-vi\audiobooks-vi.ini`, read when the game starts:
 
 - `books`: the folder with your audiobooks. A full path, or one inside `plugins\audiobooks-vi`.
 - `boost`: louder or quieter than the radio's music, in dB, from -12 to 12.
+- `buttons`: the buttons the hints show, `auto`, `xbox` or `playstation`. `auto` goes by the controller VISE sees. Some setups don't say which one it is: set it yourself there. A file from 0.1.0 doesn't have this line yet: add `buttons = playstation`.
 - `volume`: `media`, `music` or `none`. Only for when the game's radio can't take the book and it plays through Windows: the slider it follows.
 
 ## Remove it

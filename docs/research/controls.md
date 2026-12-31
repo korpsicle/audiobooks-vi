@@ -21,4 +21,11 @@ script goes. Works in game (user, 2026-12-30, with 203 made-up books). Without t
 The hints at the bottom centre (a car's performance chart is at the right) are VISE's `ui_kit` (`UI.hints`): the game's own font and button pictures. It's in every VISE's `scripts\lib`, so we ship nothing;
 without it there are just no hints. Pad buttons only so far. Seen in game at the right; the centre not yet. `MISC::SET_TIME_SCALE` (`f32->`): never 0, that locks the game's clock (VISE's docs).
 
+**PlayStation buttons:** the game's own pictures, which the kit uses, are an Xbox's only, and the kit has no others (VISE 1.2.1 and 1.2.2). For a name it doesn't know,
+`Parts.hints` keeps a round button's room and draws nothing, so the script draws ours there with the kit's shapes (`draw_hints`). `vise.input.pad_type()` says `dualsense`,
+`dualshock`, `xbox`, `nintendo`, `generic` or `none`. A DualSense that VODKA reads itself comes in through GameInput as `generic` (the readme of VISE's SDK 1.2.1): hence the
+setting. `buttons = playstation` works in game with a DualSense, on the wheel and in the book list (2026-12-30, VODKA with VISE 1.2.2); what `auto` gets there wasn't looked at.
+- **The kit draws at most 360 pieces a frame** (`GAME.max_per_frame`) and drops the rest: every letter is one, a letter of a hint five. What must be seen comes first.
+- **The game squashes a turned piece** (0x1429E3220, read in the code): it turns the corners in parts of the screen, not in pixels. Only 180 degrees comes out right, so no `Draw.line` at a slant.
+
 **F6 is Kerosene's** (user, 2026-12-30): not for us.

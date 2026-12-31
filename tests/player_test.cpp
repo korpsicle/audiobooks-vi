@@ -325,6 +325,11 @@ int main()
     check(read_settings(dir).volume == Follow::music, "the slider to follow");
     check(level(10) == 1 && level(0) == 0 && level(-1) == 1 && level(5) == 0.25f, "sliders as levels");
     check(read_settings(dir).books == fs::path(L"C:\\My B\u00f6oks"), "a folder of the player's own");
+    check(read_settings(dir).buttons == Buttons::by_pad, "a file from 0.1.0: buttons by the controller");
+    for (const auto b : {Buttons::by_pad, Buttons::xbox, Buttons::playstation}) {
+        write(dir / "audiobooks-vi.ini", std::string("buttons = ") + name_of(b) + "\r\n");
+        check(read_settings(dir).buttons == b, std::string("buttons as set: ") + name_of(b));
+    }
     if (run(L"ffmpeg -version >nul 2>nul") != 0) std::printf("ffmpeg isn't here: the books weren't tried\n");
     else {
         MediaSession media;

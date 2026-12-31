@@ -9,6 +9,10 @@
 namespace abvi {
 
 enum class Follow { media, music, nothing }; // which of the game's volume sliders
+enum class Buttons { by_pad, xbox, playstation }; // which controller's buttons the hints show
+
+// As in the file, and as the script gets it
+inline const char* name_of(Buttons b) { return b == Buttons::xbox ? "xbox" : b == Buttons::playstation ? "playstation" : "auto"; }
 
 // A slider of 0 to 10 as a level: squared, as the ear hears it. Unknown (-1): full.
 inline float level(int slider)
@@ -20,6 +24,7 @@ struct Settings {
     std::filesystem::path books; // always a full path
     Follow volume = Follow::media;
     float boost = 0; // dB
+    Buttons buttons = Buttons::by_pad;
 };
 
 inline Settings read_settings(const std::filesystem::path& our_folder)
@@ -29,7 +34,8 @@ inline Settings read_settings(const std::filesystem::path& our_folder)
     if (!std::filesystem::exists(file, err))
         std::ofstream(file, std::ios::binary) << "; Audiobooks VI\r\n; Where your audiobooks are: a folder, also with folders in it. They're only read, never changed.\r\nbooks = books\r\n"
                                                        "\r\n; The book is as loud as the game's radio. Only if it has to play through Windows instead: the game's slider it follows, media, music or none\r\nvolume = media\r\n"
-                                                       "\r\n; Books are made as loud as the radio's music. Louder or quieter than that, in dB: -12 to 12\r\nboost = 0\r\n";
+                                                       "\r\n; Books are made as loud as the radio's music. Louder or quieter than that, in dB: -12 to 12\r\nboost = 0\r\n"
+                                                       "\r\n; The buttons in the hints: auto, xbox or playstation. auto goes by the controller, but some setups don't say which it is: then they're an Xbox's\r\nbuttons = auto\r\n";
     Settings s;
     std::ifstream in(file, std::ios::binary);
     const auto trim = [](std::string t) {
@@ -45,6 +51,7 @@ inline Settings read_settings(const std::filesystem::path& our_folder)
         const std::string name = trim(line.substr(0, at));
         if (name == "volume") s.volume = value == "music" ? Follow::music : value == "none" ? Follow::nothing : Follow::media;
         if (name == "boost") s.boost = std::strtof(value.c_str(), nullptr);
+        if (name == "buttons") s.buttons = value == "playstation" ? Buttons::playstation : value == "xbox" ? Buttons::xbox : Buttons::by_pad;
         if (name == "books" && !value.empty()) s.books = std::filesystem::path(std::u8string(value.begin(), value.end()));
     }
     if (s.books.empty()) s.books = L"books";
