@@ -5,7 +5,7 @@
 //
 // Events (VISE event bus, JSON payloads):
 //   abvi.hello    in   any: answered with abvi.ready
-//   abvi.ready    out  {"version":"..","station":<our station's hash>}
+//   abvi.ready    out  {"version":"..","station":<our station's hash>,"buttons":"auto", "xbox" or "playstation"}
 //   abvi.station  in   any: the script has set the station's name, so put it on the wheel
 //   abvi.play     in   {"gain":0..1}: play for the next moment. The script repeats it while a book should be heard; without it the book waits
 //   abvi.hold     in   any: wait, at once
@@ -47,6 +47,7 @@ abvi::Player::Status g_was;
 abvi::GameVolume g_volume;
 abvi::Sliders g_sliders;
 abvi::Follow g_follow = abvi::Follow::media;
+abvi::Buttons g_buttons = abvi::Buttons::by_pad;
 double g_volume_in = 0;
 float g_gain = 1.0f; // how near the sound is: a car left running is quieter from further away
 float g_slider_level = 1.0f;
@@ -58,8 +59,8 @@ constexpr double lease = 0.8; // seconds; the script asks four times a second
 
 void VISE_CALL on_hello(void*, vise_str_view_t, vise_str_view_t)
 {
-    char text[96];
-    std::snprintf(text, sizeof text, "{\"version\":\"" ABVI_VERSION "\",\"station\":%u}", abvi::Station::hash);
+    char text[128];
+    std::snprintf(text, sizeof text, "{\"version\":\"" ABVI_VERSION "\",\"station\":%u,\"buttons\":\"%s\"}", abvi::Station::hash, abvi::name_of(g_buttons));
     g_api.emit_event("abvi.ready", text, VISE_EVENT_EMIT_DEFERRED);
 }
 
@@ -255,6 +256,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         const auto settings = abvi::read_settings(data);
         if (settings.books == data / L"books") std::filesystem::create_directories(settings.books, err); // a new player sees where they go
         g_follow = settings.volume;
+        g_buttons = settings.buttons;
         g_player->boost(settings.boost);
         g_player->load_library(settings.books);
     }
