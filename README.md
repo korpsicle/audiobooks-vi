@@ -78,5 +78,6 @@ plugin\build.cmd
 ## Credits
 
 - [VISE](https://github.com/letilav0/VISE) by letilav0 (MIT): the script engine and SDK this runs on.
+- PlayStation buttons in the hints: [Dr-Doombledore](https://github.com/Dr-Doombledore), pull request [#1](https://github.com/korpsicle/audiobooks-vi/pull/1).
 
 MIT licence, see [LICENSE](LICENSE). It covers this mod's code only, not GTA VI or anything from it.
